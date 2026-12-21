@@ -2,16 +2,28 @@
 
 from pathlib import Path
 
-from dash import Dash, html
+import pandas as pd
+from dash import Dash, dcc, html
 
+from src.app.charts import comparison_figure
 from src.config import all_assets
 
 ASSETS_DIR = Path(__file__).with_name("assets")
 
 
 def demo_snapshot():
-    """Fake metadata used to develop the dashboard offline."""
+    """Fake values used to develop the dashboard offline."""
+    dates = pd.date_range("2026-01-05", periods=5, freq="B")
+    base100 = pd.DataFrame(
+        {
+            asset["ticker"]: [100, 101 + i, 99 + i, 102 + i, 103 + i]
+            for i, asset in enumerate(all_assets())
+        },
+        index=dates,
+    )
     return {
+        "base100": base100,
+        "cumulative": base100 - 100,
         "meta": {
             "source": "SAMPLE (demo)",
             "start": "2026-01-05",
@@ -65,7 +77,7 @@ def build_layout(snapshot):
             html.Section(
                 [
                     html.H2("Performance comparison"),
-                    html.P("Chart coming soon.", id="comparison-chart"),
+                    dcc.Graph(id="comparison-chart", figure=comparison_figure(snapshot)),
                 ],
                 className="panel",
             ),
