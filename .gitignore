@@ -1,0 +1,17 @@
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Tools
+.pytest_cache/
+.ruff_cache/
+
+# Secrets and local data
+.env
+data/cache/
+
+# OS and IDE
+.DS_Store
+.idea/
+.vscode/
