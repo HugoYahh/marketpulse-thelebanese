@@ -6,6 +6,7 @@ import pandas as pd
 from dash import Dash, dcc, html
 
 from src.app.charts import comparison_figure
+from src.app.kpis import kpi_cards
 from src.config import all_assets
 
 ASSETS_DIR = Path(__file__).with_name("assets")
@@ -24,6 +25,10 @@ def demo_snapshot():
     return {
         "base100": base100,
         "cumulative": base100 - 100,
+        "kpis": {
+            asset["ticker"]: {"total_return_pct": 3.0 + i, "excess_vs_benchmark_pts": float(i)}
+            for i, asset in enumerate(all_assets())
+        },
         "meta": {
             "source": "SAMPLE (demo)",
             "start": "2026-01-05",
@@ -82,7 +87,10 @@ def build_layout(snapshot):
                 className="panel",
             ),
             html.Section(
-                [html.H2("Key indicators"), html.P("KPIs coming soon.", id="kpi-cards")],
+                [
+                    html.H2("Key indicators"),
+                    html.Div(kpi_cards(snapshot), id="kpi-cards", className="asset-grid"),
+                ],
                 className="panel",
             ),
         ],

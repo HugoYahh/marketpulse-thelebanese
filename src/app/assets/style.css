@@ -89,3 +89,21 @@ p {
         flex-wrap: wrap;
     }
 }
+
+.kpi-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid #e8edf2;
+    font-size: 13px;
+}
+
+.kpi-row strong {
+    white-space: nowrap;
+}
+
+.asset-card h3 {
+    margin: 0 0 14px;
+    font-size: 16px;
+}
