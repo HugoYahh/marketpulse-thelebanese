@@ -1,4 +1,4 @@
-from src.app.dashboard import demo_snapshot
+from src.app.demo import demo_snapshot
 from src.app.kpis import format_value, kpi_cards
 from src.config import all_assets
 

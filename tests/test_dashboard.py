@@ -1,4 +1,5 @@
-from src.app.dashboard import app, build_layout, demo_snapshot
+from src.app.dashboard import app, build_layout
+from src.app.demo import demo_snapshot
 from src.config import all_assets
 
 

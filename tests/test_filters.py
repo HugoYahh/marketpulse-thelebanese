@@ -1,7 +1,9 @@
 import pandas as pd
 import pytest
 
-from src.app.dashboard import create_app, dashboard_values, demo_snapshot
+from src.app.dashboard import create_app, dashboard_values
+from src.app.data_view import price_payload
+from src.app.demo import demo_snapshot
 from src.app.filters import period_snapshot
 
 
@@ -42,8 +44,9 @@ def test_filter_callback(sample_prices):
         calls.append((prices, start, end))
         return demo_snapshot()
 
-    dashboard = create_app(lambda: sample_prices, builder)
-    key = next(iter(dashboard.callback_map))
+    dashboard = create_app(lambda source: sample_prices, builder)
+    key = next(key for key in dashboard.callback_map if "comparison-chart" in key)
+    payload = price_payload("sample", lambda source: sample_prices)
     response = dashboard.server.test_client().post(
         "/_dash-update-component",
         json={
@@ -56,6 +59,7 @@ def test_filter_callback(sample_prices):
                 {"id": "warnings", "property": "children"},
             ],
             "inputs": [
+                {"id": "price-data", "property": "data", "value": payload},
                 {"id": "period", "property": "value", "value": "3M"},
                 {"id": "metric", "property": "value", "value": "cumulative"},
             ],
@@ -66,6 +70,6 @@ def test_filter_callback(sample_prices):
 
     assert response.status_code == 200
     assert len(calls) == 1
-    assert calls[0][0] is sample_prices
+    pd.testing.assert_frame_equal(calls[0][0], sample_prices, check_freq=False)
     assert calls[0][1] == sample_prices.index.max() - pd.DateOffset(months=3)
     assert b"Cumulative return (%)" in response.data

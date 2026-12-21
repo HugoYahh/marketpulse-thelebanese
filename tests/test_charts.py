@@ -1,7 +1,7 @@
 import pytest
 
 from src.app.charts import comparison_figure
-from src.app.dashboard import demo_snapshot
+from src.app.demo import demo_snapshot
 from src.config import all_assets
 
 

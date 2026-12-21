@@ -6,46 +6,44 @@ import pandas as pd
 from dash import Dash, Input, Output, dcc, html
 
 from src.app.charts import METRICS, comparison_figure
+from src.app.data_view import price_payload, restore_prices
 from src.app.filters import PERIODS, period_snapshot
 from src.app.kpis import kpi_cards
-from src.config import all_assets
+from src.config import DATA_SOURCE, INTERVAL, all_assets, all_tickers
 
 ASSETS_DIR = Path(__file__).with_name("assets")
 
 
-def demo_snapshot():
-    """Fake values used to develop the dashboard offline."""
-    dates = pd.date_range("2026-01-05", periods=5, freq="B")
-    base100 = pd.DataFrame(
-        {
-            asset["ticker"]: [100, 101 + i, 99 + i, 102 + i, 103 + i]
-            for i, asset in enumerate(all_assets())
-        },
-        index=dates,
-    )
-    return {
-        "base100": base100,
-        "cumulative": base100 - 100,
-        "kpis": {
-            asset["ticker"]: {"total_return_pct": 3.0 + i, "excess_vs_benchmark_pts": float(i)}
-            for i, asset in enumerate(all_assets())
-        },
-        "meta": {
-            "source": "SAMPLE (demo)",
-            "start": "2026-01-05",
-            "end": "2026-01-09",
-            "frequency": "Daily",
-        },
-        "warnings": ["Demo only - fictitious data"],
-    }
-
-
 def metadata_items(meta):
-    return [
-        html.Span(f"Period: {meta['start']} to {meta['end']}"),
-        html.Span(f"Frequency: {meta['frequency']}"),
+    start = meta.get("start", meta.get("start_date", "-"))
+    end = meta.get("end", meta.get("end_date", "-"))
+    frequency = meta.get("frequency", INTERVAL)
+    items = [
+        html.Span(f"Period: {str(start)[:10]} to {str(end)[:10]}"),
+        html.Span(f"Frequency: {frequency}"),
         html.Span("Units: base 100 / %"),
     ]
+    for key, label in [
+        ("common_dates", "Common dates"),
+        ("dropped_dates", "Dropped dates"),
+    ]:
+        count = meta.get(key, meta.get(f"n_{key}"))
+        if count is not None:
+            if not isinstance(count, int):
+                count = len(count)
+            items.append(html.Span(f"{label}: {count}"))
+    return items
+
+
+def empty_snapshot(message, source="No data"):
+    frame = pd.DataFrame(columns=all_tickers())
+    return {
+        "meta": {"source": source, "frequency": INTERVAL},
+        "base100": frame,
+        "cumulative": frame,
+        "kpis": {},
+        "warnings": [message],
+    }
 
 
 def controls():
@@ -84,6 +82,8 @@ def build_layout(snapshot):
 
     return html.Main(
         [
+            dcc.Store(id="price-data"),
+            dcc.Interval(id="refresh", interval=5 * 60 * 1000, n_intervals=0),
             html.Header(
                 [
                     html.Div([html.H1("MarketPulse"), html.P("The Lebanese")]),
@@ -134,15 +134,6 @@ def build_layout(snapshot):
     )
 
 
-def demo_prices():
-    return demo_snapshot()["base100"]
-
-
-def demo_builder(prices, start=None, end=None):
-    """The demo snapshot already contains five days, inside each filter."""
-    return demo_snapshot()
-
-
 def dashboard_values(snapshot, metric):
     return (
         comparison_figure(snapshot, metric),
@@ -153,9 +144,41 @@ def dashboard_values(snapshot, metric):
     )
 
 
-def create_app(price_loader=demo_prices, snapshot_builder=demo_builder):
+def render_payload(payload, period, metric, snapshot_builder=None):
+    if payload is None:
+        return dashboard_values(empty_snapshot("Loading prices..."), metric)
+    if "error" in payload:
+        return dashboard_values(empty_snapshot(payload["error"]), metric)
+
+    try:
+        if snapshot_builder is None:
+            from src.analytics.snapshot import build_snapshot
+
+            snapshot_builder = build_snapshot
+
+        prices = restore_prices(payload)
+        snapshot = period_snapshot(prices, period, snapshot_builder)
+        # The source comes from the actual loader, including the fallback.
+        snapshot["meta"]["source"] = payload["source"]
+        snapshot["warnings"] = payload["warnings"] + snapshot.get("warnings", [])
+        return dashboard_values(snapshot, metric)
+    except ImportError:
+        message = "Analytics module not available yet"
+    except (ValueError, KeyError, TypeError) as error:
+        message = f"Cannot display the selected data: {error}"
+
+    return dashboard_values(empty_snapshot(message, payload["source"]), metric)
+
+
+def create_app(
+    price_loader=None, snapshot_builder=None, source=DATA_SOURCE, unavailable_error=ValueError
+):
     dash_app = Dash(__name__, title="MarketPulse", assets_folder=str(ASSETS_DIR))
-    dash_app.layout = build_layout(demo_snapshot())
+    dash_app.layout = build_layout(empty_snapshot("Loading prices..."))
+
+    @dash_app.callback(Output("price-data", "data"), Input("refresh", "n_intervals"))
+    def refresh_prices(n_intervals):
+        return price_payload(source, price_loader, unavailable_error)
 
     @dash_app.callback(
         Output("comparison-chart", "figure"),
@@ -163,12 +186,12 @@ def create_app(price_loader=demo_prices, snapshot_builder=demo_builder):
         Output("source", "children"),
         Output("metadata", "children"),
         Output("warnings", "children"),
+        Input("price-data", "data"),
         Input("period", "value"),
         Input("metric", "value"),
     )
-    def update_dashboard(period, metric):
-        snapshot = period_snapshot(price_loader(), period, snapshot_builder)
-        return dashboard_values(snapshot, metric)
+    def update_dashboard(payload, period, metric):
+        return render_payload(payload, period, metric, snapshot_builder)
 
     return dash_app
 
