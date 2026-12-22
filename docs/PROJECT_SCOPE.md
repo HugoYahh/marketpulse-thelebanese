@@ -36,8 +36,9 @@ Same exchange and same currency: no FX conversion, same trading calendar.
   `data/sample/` for tests and as a fallback, always labelled SAMPLE.
 - Bloomberg: provider written in APPROVED_SAMPLE mode, no LIVE connection.
 - Period: rolling 1 year. Frequency: daily.
-- Field: adjusted close (dividends and splits), to compare total
-  performance rather than raw prices.
+- Field: daily close, adjusted for splits but not for dividends, for all
+  three series. The CAC 40 (^FCHI) is a price index that excludes dividends,
+  so price returns are compared on both sides. Dividends are not measured.
 - Non-trading days and missing dates: only dates common to the 3 series are
   kept (no interpolation). Dropped dates are counted and displayed.
 
@@ -48,7 +49,7 @@ src/data/loader.py: load_prices(source: str) -> pandas.DataFrame
 source is "yahoo", "sample" or "bloomberg".
 Index: date (sorted DatetimeIndex, no duplicates).
 Columns: FCHI, TTE, MC (canonical tickers from src/config.py).
-Values: adjusted close as float, NaN when missing.
+Values: close (excluding dividends) as float, NaN when missing.
 On failure: DataUnavailableError (defined in src/data/loader.py).
 Analytics -> App
 src/analytics/snapshot.py: build_snapshot(prices, start=None, end=None) -> dict
