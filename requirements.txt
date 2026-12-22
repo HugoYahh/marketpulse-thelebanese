@@ -1,0 +1,9 @@
+# Application
+pandas>=2.2
+yfinance>=0.2.54
+dash>=2.17
+plotly>=5.22
+
+# Quality and tests
+pytest>=8.0
+ruff>=0.6
