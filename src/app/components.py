@@ -46,3 +46,13 @@ def kpi_card(asset, kpis):
 def kpi_cards(snapshot):
     """Benchmark card first, then one card per instrument."""
     return [kpi_card(asset, snapshot["kpis"][asset["ticker"]]) for asset in config.all_assets()]
+
+
+def warning_banner(messages):
+    """Yellow banner listing data warnings, or nothing when there are none."""
+    if not messages:
+        return None
+    return html.Div(
+        [html.B("Data warnings"), html.Ul([html.Li(m) for m in messages])],
+        style={"background": "#fff8c5", "border": "1px solid #d4a72c", "padding": "8px 16px"},
+    )
